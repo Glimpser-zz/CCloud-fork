@@ -73,8 +73,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -672,28 +672,27 @@ fun VideoPlayerScreen(
                 if (keyEvent.type != KeyEventType.KeyDown) {
                     false
                 } else {
-                    val keyCode = keyEvent.nativeKeyEvent.keyCode
-                    when (keyCode) {
-                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                    when (keyEvent.key) {
+                        Key.MediaPlayPause -> {
                             showControls = true
                             isPlaying = !isPlaying
                             exoPlayer?.playWhenReady = isPlaying
                             true
                         }
-                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                        Key.MediaPlay -> {
                             showControls = true
                             isPlaying = true
                             exoPlayer?.playWhenReady = true
                             true
                         }
-                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                        Key.MediaPause -> {
                             showControls = true
                             isPlaying = false
                             exoPlayer?.playWhenReady = false
                             true
                         }
-                        android.view.KeyEvent.KEYCODE_DPAD_CENTER,
-                        android.view.KeyEvent.KEYCODE_ENTER -> {
+                        Key.DirectionCenter,
+                        Key.Enter -> {
                             if (!showControls) {
                                 showControls = true
                                 true
@@ -701,8 +700,8 @@ fun VideoPlayerScreen(
                                 false
                             }
                         }
-                        android.view.KeyEvent.KEYCODE_DPAD_LEFT,
-                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        Key.DirectionLeft,
+                        Key.DirectionRight -> {
                             if (!showControls) {
                                 showControls = true
                                 true
