@@ -73,6 +73,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -199,42 +201,12 @@ class VideoPlayerActivity : ComponentActivity() {
         }
     }
     
-    // Handle TV remote control key events
+    // Keep BACK handling at Activity level; playback controls are handled by Compose
+    // so TV remote events can reveal and operate the on-screen player controls.
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
-        try {
-            exoPlayer?.let { player ->
-                when (keyCode) {
-                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-                    android.view.KeyEvent.KEYCODE_DPAD_CENTER -> {
-                        player.playWhenReady = !player.playWhenReady
-                        return true
-                    }
-                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                        player.playWhenReady = true
-                        return true
-                    }
-                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                        player.playWhenReady = false
-                        return true
-                    }
-                    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
-                        val newPosition = (player.currentPosition - 10000).coerceAtLeast(0L) // Rewind 10 seconds
-                        player.seekTo(newPosition)
-                        return true
-                    }
-                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        val newPosition = (player.currentPosition + 10000).coerceAtMost(player.duration) // Forward 10 seconds
-                        player.seekTo(newPosition)
-                        return true
-                    }
-                    android.view.KeyEvent.KEYCODE_BACK -> {
-                        finish()
-                        return true
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            // Ignore key event errors
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            finish()
+            return true
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -688,6 +660,55 @@ fun VideoPlayerScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    val keyCode = keyEvent.nativeKeyEvent.keyCode
+                    when (keyCode) {
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                            showControls = true
+                            isPlaying = !isPlaying
+                            exoPlayer?.playWhenReady = isPlaying
+                            true
+                        }
+                        android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                            showControls = true
+                            isPlaying = true
+                            exoPlayer?.playWhenReady = true
+                            true
+                        }
+                        android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                            showControls = true
+                            isPlaying = false
+                            exoPlayer?.playWhenReady = false
+                            true
+                        }
+                        android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+                        android.view.KeyEvent.KEYCODE_ENTER -> {
+                            if (!showControls) {
+                                showControls = true
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            if (!showControls) {
+                                showControls = true
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        else -> {
+                            showControls = true
+                            false
+                        }
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 try {
                     detectTapGestures(
