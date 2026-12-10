@@ -94,6 +94,8 @@ fun FavoritesScreen(navController: NavController) {
     var showCreateGroupDialog by remember { mutableStateOf(false) }
     var showMoveToGroupDialog by remember { mutableStateOf(false) }
     var selectedItem by remember { mutableStateOf<FavoriteItem?>(null) }
+    var selectedFavoriteType by remember { mutableStateOf("movie") }
+    val visibleFavorites = favorites.filter { it.type == selectedFavoriteType }
     
     // Focus requesters for handling TV remote navigation
     val focusRequester = remember { FocusRequester() }
@@ -669,14 +671,43 @@ fun FavoritesScreen(navController: NavController) {
         }
         
         Spacer(modifier = Modifier.height(8.dp))
-        
+
+        // Separate movie and series favorites without changing stored favorites or playlists.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            TextButton(
+                onClick = { selectedFavoriteType = "movie" },
+                modifier = Modifier.focusable()
+            ) {
+                Text(
+                    text = "Movies (" + favorites.count { it.type == "movie" } + ")",
+                    fontWeight = if (selectedFavoriteType == "movie") FontWeight.Bold else FontWeight.Normal,
+                    color = if (selectedFavoriteType == "movie") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            TextButton(
+                onClick = { selectedFavoriteType = "series" },
+                modifier = Modifier.focusable()
+            ) {
+                Text(
+                    text = "Series (" + favorites.count { it.type == "series" } + ")",
+                    fontWeight = if (selectedFavoriteType == "series") FontWeight.Bold else FontWeight.Normal,
+                    color = if (selectedFavoriteType == "series") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+
         // Content
         AnimatedVisibility(
             visible = true,
             enter = fadeIn(animationSpec = tween(500)) + slideInVertically(animationSpec = tween(500, delayMillis = 200)),
             exit = fadeOut(animationSpec = tween(500)) + slideOutVertically(animationSpec = tween(500))
         ) {
-            if (favorites.isEmpty()) {
+            if (visibleFavorites.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -693,7 +724,7 @@ fun FavoritesScreen(navController: NavController) {
                                 .size(48.dp)
                                 .padding(bottom = 16.dp)
                         )
-                        Text(text = "No favorites yet")
+                        Text(text = if (selectedFavoriteType == "movie") "No favorite movies yet" else "No favorite series yet")
                     }
                 }
             } else {
@@ -753,7 +784,7 @@ fun FavoritesScreen(navController: NavController) {
                             contentPadding = PaddingValues(0.dp),
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)
                         ) {
-                            items(favorites) { favorite ->
+                            items(visibleFavorites) { favorite ->
                                 FavoriteItemCard(
                                     favorite = favorite,
                                     onClick = {
