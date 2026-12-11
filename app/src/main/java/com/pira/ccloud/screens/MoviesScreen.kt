@@ -67,6 +67,7 @@ import coil.request.ImageRequest
 import com.pira.ccloud.components.GenreFilterSection
 import com.pira.ccloud.data.model.Genre
 import com.pira.ccloud.data.model.Movie
+import com.pira.ccloud.data.model.Source
 import com.pira.ccloud.ui.movies.MoviesViewModel
 import com.pira.ccloud.utils.DeviceUtils
 import com.pira.ccloud.utils.StorageUtils
@@ -416,6 +417,22 @@ fun MovieItem(
                     contentScale = ContentScale.Crop
                 )
                 
+                if (movie.sources.any { it.quality.contains("دوبله پارسی", ignoreCase = true) }) {
+                    Card(
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                        shape = RoundedCornerShape(50.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1565C0))
+                    ) {
+                        Text(
+                            text = "دوبله فارسی",
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 // Rating overlay at top-right corner
                 Card(
                     modifier = Modifier
