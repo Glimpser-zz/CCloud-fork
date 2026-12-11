@@ -80,7 +80,7 @@ class MoviesViewModel : ViewModel() {
         }
     }
 
-    fun setDubbedOnly(enabled: Boolean) {
+    fun updateDubbedOnlyFilter(enabled: Boolean) {
         if (dubbedOnly != enabled) {
             dubbedOnly = enabled
             refresh()
