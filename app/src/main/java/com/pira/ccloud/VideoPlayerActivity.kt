@@ -143,11 +143,13 @@ class VideoPlayerActivity : ComponentActivity() {
         const val EXTRA_SERIES_ID = "series_id"
         const val EXTRA_SEASON_ID = "season_id"
         const val EXTRA_EPISODE_ID = "episode_id"
+        const val EXTRA_MOVIE_ID = "movie_id"
         const val REQUEST_WRITE_SETTINGS = 1001
         
-        fun start(context: Context, videoUrl: String) {
+        fun start(context: Context, videoUrl: String, movieId: Int? = null) {
             val intent = Intent(context, VideoPlayerActivity::class.java).apply {
                 putExtra(EXTRA_VIDEO_URL, videoUrl)
+                movieId?.let { putExtra(EXTRA_MOVIE_ID, it) }
             }
             context.startActivity(intent)
         }
@@ -168,6 +170,7 @@ class VideoPlayerActivity : ComponentActivity() {
     private var seriesId: Int? = null
     private var seasonId: Int? = null
     private var episodeId: Int? = null
+    private var movieId: Int? = null
     private var playerInitialized = false
     private var isActivityResumed = false
     private var hasMarkedAsWatched = false
@@ -188,6 +191,7 @@ class VideoPlayerActivity : ComponentActivity() {
         seriesId = intent.getIntExtra(EXTRA_SERIES_ID, -1).takeIf { it != -1 }
         seasonId = intent.getIntExtra(EXTRA_SEASON_ID, -1).takeIf { it != -1 }
         episodeId = intent.getIntExtra(EXTRA_EPISODE_ID, -1).takeIf { it != -1 }
+        movieId = intent.getIntExtra(EXTRA_MOVIE_ID, -1).takeIf { it != -1 }
         
         if (videoUrl != null) {
             setContent {
@@ -196,6 +200,7 @@ class VideoPlayerActivity : ComponentActivity() {
                     seriesId = seriesId,
                     seasonId = seasonId,
                     episodeId = episodeId,
+                    movieId = movieId,
                     onBack = this::finish
                 ) { player ->
                     exoPlayer = player
@@ -314,12 +319,22 @@ fun VideoPlayerScreen(
     seriesId: Int?,
     seasonId: Int?,
     episodeId: Int?,
+    movieId: Int?,
     onBack: () -> Unit,
     onPlayerReady: (ExoPlayer) -> Unit
 ) {
     val context = LocalContext.current
     var isPlaying by remember { mutableStateOf(true) }
     var currentPosition by remember { mutableStateOf(0L) }
+    val progressKey = remember(seriesId, episodeId, movieId) {
+        when {
+            seriesId != null && episodeId != null -> "series_${seriesId}_episode_${episodeId}"
+            movieId != null -> "movie_${movieId}"
+            else -> null
+        }
+    }
+    val progressPrefs = remember(context) { context.getSharedPreferences("playback_progress", Context.MODE_PRIVATE) }
+    val savedPosition = remember(progressKey) { progressKey?.let { progressPrefs.getLong(it, 0L) } ?: 0L }
     var duration by remember { mutableStateOf(0L) }
     var showControls by remember { mutableStateOf(true) }
     var isSeeking by remember { mutableStateOf(false) }
@@ -403,6 +418,7 @@ fun VideoPlayerScreen(
                     try {
                         setMediaItem(MediaItem.fromUri(Uri.parse(videoUrl)))
                         prepare()
+                        if (savedPosition > 0L) seekTo(savedPosition)
                         // If we're retrying, seek to the current position
                         if (isRetrying && currentPosition > 0) {
                             seekTo(currentPosition)
@@ -599,13 +615,16 @@ fun VideoPlayerScreen(
         
         try {
             while (true) {
-                delay(100) // Update every 100ms for smooth progress tracking
+                delay(1000) // Update progress once per second
                 if (isPlaying && !isSeeking) {
                     try {
                         exoPlayer?.let { player ->
                             if (player.isPlaying) {
                                 currentPosition = player.currentPosition
                                 duration = player.duration
+                                if (progressKey != null && currentPosition > 0L) {
+                                    progressPrefs.edit().putLong(progressKey, currentPosition).apply()
+                                }
                             }
                         }
                     } catch (e: Exception) {
