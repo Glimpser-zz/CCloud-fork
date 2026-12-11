@@ -704,12 +704,30 @@ fun VideoPlayerScreen(
                         }
                         Key.DirectionLeft,
                         Key.DirectionRight -> {
-                            if (!showControls) {
-                                showControls = true
-                                true
-                            } else {
-                                false
+                            // Use the TV remote's D-pad for direct timeline seeking.
+                            // Consume the event so focus navigation cannot steal it.
+                            showControls = true
+                            val player = exoPlayer
+                            if (player != null && player.duration > 0) {
+                                val wasPlaying = player.isPlaying
+                                val stepMs = videoPlayerSettings.seekTimeSeconds * 1000L
+                                val target = if (keyEvent.key == Key.DirectionRight) {
+                                    (player.currentPosition + stepMs).coerceAtMost(player.duration)
+                                } else {
+                                    (player.currentPosition - stepMs).coerceAtLeast(0L)
+                                }
+                                player.seekTo(target)
+                                currentPosition = target
+                                duration = player.duration
+                                isSeeking = false
+                                if (keyEvent.key == Key.DirectionRight) {
+                                    showForwardIndicator = true
+                                } else {
+                                    showRewindIndicator = true
+                                }
+                                player.playWhenReady = wasPlaying
                             }
+                            true
                         }
                         else -> {
                             showControls = true
