@@ -38,7 +38,9 @@ fun GenreFilterSection(
     selectedGenreId: Int,
     selectedFilterType: FilterType,
     onGenreSelected: (Int) -> Unit,
-    onFilterTypeSelected: (FilterType) -> Unit
+    onFilterTypeSelected: (FilterType) -> Unit,
+    dubbedOnly: Boolean,
+    onDubbedOnlyChanged: (Boolean) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -70,6 +72,23 @@ fun GenreFilterSection(
                 genres = genres,
                 selectedGenreId = selectedGenreId,
                 onGenreSelected = onGenreSelected
+            )
+        }
+
+        Card(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clickable { onDubbedOnlyChanged(!dubbedOnly) },
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (dubbedOnly) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Text(
+                text = if (dubbedOnly) "✓ فقط دوبله فارسی" else "فقط دوبله فارسی",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                color = if (dubbedOnly) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Bold
             )
         }
     }
