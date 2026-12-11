@@ -11,7 +11,13 @@ import com.pira.ccloud.data.model.Series
 import com.pira.ccloud.data.repository.GenreRepository
 import com.pira.ccloud.data.repository.SeriesRepository
 import com.pira.ccloud.utils.LanguageUtils
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import com.pira.ccloud.data.repository.SeasonsRepository
 
 class SeriesViewModel : ViewModel() {
     private val repository = SeriesRepository()
@@ -43,6 +49,13 @@ class SeriesViewModel : ViewModel() {
     
     var selectedFilterType by mutableStateOf(FilterType.DEFAULT)
         private set
+
+    var dubbedOnly by mutableStateOf(false)
+        private set
+
+    private var loadJob: Job? = null
+    private var requestVersion = 0
+    private val seasonsRepository = SeasonsRepository()
     
     init {
         loadGenres()
@@ -60,51 +73,88 @@ class SeriesViewModel : ViewModel() {
     }
     
     fun selectGenre(genreId: Int) {
-        selectedGenreId = genreId
-        refresh()
+        if (selectedGenreId != genreId) {
+            selectedGenreId = genreId
+            refresh()
+        }
     }
     
     fun selectFilterType(filterType: FilterType) {
-        selectedFilterType = filterType
-        refresh()
+        if (selectedFilterType != filterType) {
+            selectedFilterType = filterType
+            refresh()
+        }
+    }
+
+    fun setDubbedOnly(enabled: Boolean) {
+        if (dubbedOnly != enabled) {
+            dubbedOnly = enabled
+            refresh()
+        }
     }
     
     fun loadSeries(page: Int = 0) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        val version = ++requestVersion
+        loadJob = viewModelScope.launch {
             try {
                 if (page == 0) {
                     isLoading = true
+                    canLoadMore = true
                 } else {
                     isLoadingMore = true
                 }
                 errorMessage = null
-                
-                val newSeries = repository.getSeries(page, selectedGenreId, selectedFilterType)
-                
-                // Filter out series with Farsi titles
-                val filteredSeries = newSeries.filter { seriesItem ->
-                    LanguageUtils.shouldDisplayTitle(seriesItem.title)
+
+                val requestedGenre = selectedGenreId
+                val requestedSort = selectedFilterType
+                val requestedDubbedOnly = dubbedOnly
+                val newSeries = repository.getSeries(page, requestedGenre, requestedSort)
+                val titleFiltered = newSeries.filter { item ->
+                    LanguageUtils.shouldDisplayTitle(item.title)
                 }
-                
-                // If we get fewer series than expected, we've reached the end
-                canLoadMore = filteredSeries.isNotEmpty()
-                
-                if (page == 0) {
-                    series = filteredSeries
+
+                val filteredSeries = if (!requestedDubbedOnly) {
+                    titleFiltered
                 } else {
-                    series = series + filteredSeries
+                    val semaphore = Semaphore(4)
+                    titleFiltered.map { item ->
+                        async {
+                            semaphore.withPermit {
+                                try {
+                                    val seasons = seasonsRepository.getSeasons(item.id)
+                                    item.takeIf {
+                                        seasons.any { season ->
+                                            season.episodes.any { episode ->
+                                                episode.sources.any { source ->
+                                                    source.quality.contains("دوبله پارسی", ignoreCase = true)
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
+                        }
+                    }.awaitAll().filterNotNull()
                 }
-                
+
+                if (version != requestVersion) return@launch
+                canLoadMore = newSeries.isNotEmpty()
+                series = if (page == 0) filteredSeries else series + filteredSeries
                 currentPage = page
             } catch (e: Exception) {
-                errorMessage = e.message
+                if (version == requestVersion) errorMessage = e.message
             } finally {
-                isLoading = false
-                isLoadingMore = false
+                if (version == requestVersion) {
+                    isLoading = false
+                    isLoadingMore = false
+                }
             }
         }
     }
-    
+
     fun loadMoreSeries() {
         if (!isLoading && !isLoadingMore && canLoadMore) {
             loadSeries(currentPage + 1)
@@ -116,6 +166,8 @@ class SeriesViewModel : ViewModel() {
     }
     
     fun refresh() {
+        currentPage = 0
+        canLoadMore = true
         loadSeries(0)
     }
 }
