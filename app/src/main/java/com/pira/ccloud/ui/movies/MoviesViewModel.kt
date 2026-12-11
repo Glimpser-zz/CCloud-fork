@@ -11,6 +11,7 @@ import com.pira.ccloud.data.model.Movie
 import com.pira.ccloud.data.repository.GenreRepository
 import com.pira.ccloud.data.repository.MovieRepository
 import com.pira.ccloud.utils.LanguageUtils
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class MoviesViewModel : ViewModel() {
@@ -43,6 +44,12 @@ class MoviesViewModel : ViewModel() {
     
     var selectedFilterType by mutableStateOf(FilterType.DEFAULT)
         private set
+
+    var dubbedOnly by mutableStateOf(false)
+        private set
+
+    private var loadJob: Job? = null
+    private var requestVersion = 0
     
     init {
         loadGenres()
@@ -60,51 +67,65 @@ class MoviesViewModel : ViewModel() {
     }
     
     fun selectGenre(genreId: Int) {
-        selectedGenreId = genreId
-        refresh()
+        if (selectedGenreId != genreId) {
+            selectedGenreId = genreId
+            refresh()
+        }
     }
     
     fun selectFilterType(filterType: FilterType) {
-        selectedFilterType = filterType
-        refresh()
+        if (selectedFilterType != filterType) {
+            selectedFilterType = filterType
+            refresh()
+        }
+    }
+
+    fun setDubbedOnly(enabled: Boolean) {
+        if (dubbedOnly != enabled) {
+            dubbedOnly = enabled
+            refresh()
+        }
     }
     
     fun loadMovies(page: Int = 0) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        val version = ++requestVersion
+        loadJob = viewModelScope.launch {
             try {
                 if (page == 0) {
                     isLoading = true
+                    canLoadMore = true
                 } else {
                     isLoadingMore = true
                 }
                 errorMessage = null
-                
-                val newMovies = repository.getMovies(page, selectedGenreId, selectedFilterType)
-                
-                // Filter out movies with Farsi titles
+
+                val requestedGenre = selectedGenreId
+                val requestedSort = selectedFilterType
+                val requestedDubbedOnly = dubbedOnly
+                val newMovies = repository.getMovies(page, requestedGenre, requestedSort)
                 val filteredMovies = newMovies.filter { movie ->
-                    LanguageUtils.shouldDisplayTitle(movie.title)
+                    LanguageUtils.shouldDisplayTitle(movie.title) &&
+                        (!requestedDubbedOnly || movie.sources.any {
+                            it.quality.contains("دوبله پارسی", ignoreCase = true)
+                        })
                 }
-                
-                // If we get fewer movies than expected, we've reached the end
-                canLoadMore = filteredMovies.isNotEmpty()
-                
-                if (page == 0) {
-                    movies = filteredMovies
-                } else {
-                    movies = movies + filteredMovies
-                }
-                
+
+                if (version != requestVersion) return@launch
+                canLoadMore = newMovies.isNotEmpty()
+                movies = if (page == 0) filteredMovies else movies + filteredMovies
                 currentPage = page
             } catch (e: Exception) {
-                errorMessage = e.message
+                if (version == requestVersion) errorMessage = e.message
             } finally {
-                isLoading = false
-                isLoadingMore = false
+                if (version == requestVersion) {
+                    isLoading = false
+                    isLoadingMore = false
+                }
             }
         }
     }
-    
+
     fun loadMoreMovies() {
         if (!isLoading && !isLoadingMore && canLoadMore) {
             loadMovies(currentPage + 1)
@@ -116,6 +137,8 @@ class MoviesViewModel : ViewModel() {
     }
     
     fun refresh() {
+        currentPage = 0
+        canLoadMore = true
         loadMovies(0)
     }
 }
