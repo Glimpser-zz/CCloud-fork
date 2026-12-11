@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import android.widget.Toast
 import kotlin.math.abs
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -145,8 +146,37 @@ class VideoPlayerActivity : ComponentActivity() {
         const val EXTRA_EPISODE_ID = "episode_id"
         const val EXTRA_MOVIE_ID = "movie_id"
         const val REQUEST_WRITE_SETTINGS = 1001
-        
+
+        private fun launchExternalPlayerIfSelected(context: Context, videoUrl: String): Boolean {
+            val selected = context.getSharedPreferences("playback_settings", Context.MODE_PRIVATE)
+                .getString("player_app", "internal") ?: "internal"
+            if (selected == "internal") return false
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(videoUrl), "video/*")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (selected == "vlc") setPackage("org.videolan.vlc")
+            }
+            return try {
+                if (intent.resolveActivity(context.packageManager) == null) {
+                    Toast.makeText(
+                        context,
+                        if (selected == "vlc") "VLC is not installed" else "No compatible Sony/system video player found",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    false
+                } else {
+                    context.startActivity(intent)
+                    true
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Unable to open external video player", Toast.LENGTH_LONG).show()
+                false
+            }
+        }
+
         fun start(context: Context, videoUrl: String, movieId: Int? = null) {
+            if (launchExternalPlayerIfSelected(context, videoUrl)) return
             val intent = Intent(context, VideoPlayerActivity::class.java).apply {
                 putExtra(EXTRA_VIDEO_URL, videoUrl)
                 movieId?.let { putExtra(EXTRA_MOVIE_ID, it) }
@@ -155,6 +185,7 @@ class VideoPlayerActivity : ComponentActivity() {
         }
         
         fun startWithEpisodeInfo(context: Context, videoUrl: String, seriesId: Int, seasonId: Int, episodeId: Int) {
+            if (launchExternalPlayerIfSelected(context, videoUrl)) return
             val intent = Intent(context, VideoPlayerActivity::class.java).apply {
                 putExtra(EXTRA_VIDEO_URL, videoUrl)
                 putExtra(EXTRA_SERIES_ID, seriesId)
