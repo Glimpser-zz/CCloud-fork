@@ -66,6 +66,7 @@ import coil.request.ImageRequest
 import com.pira.ccloud.components.GenreFilterSection
 import com.pira.ccloud.data.model.Genre
 import com.pira.ccloud.data.model.Series
+import com.pira.ccloud.data.repository.SeasonsRepository
 import com.pira.ccloud.ui.series.SeriesViewModel
 import com.pira.ccloud.utils.DeviceUtils
 import com.pira.ccloud.utils.StorageUtils
@@ -383,6 +384,22 @@ fun SeriesItem(
     series: Series,
     onClick: () -> Unit
 ) {
+    var hasPersianDub by remember(series.id) { mutableStateOf(false) }
+
+    LaunchedEffect(series.id) {
+        hasPersianDub = try {
+            SeasonsRepository().getSeasons(series.id).any { season ->
+                season.episodes.any { episode ->
+                    episode.sources.any { source ->
+                        source.quality.contains("دوبله پارسی", ignoreCase = true)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -416,6 +433,22 @@ fun SeriesItem(
                     contentScale = ContentScale.Crop
                 )
                 
+                if (hasPersianDub) {
+                    Card(
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                        shape = RoundedCornerShape(50.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1565C0))
+                    ) {
+                        Text(
+                            text = "دوبله فارسی",
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 // Rating overlay at top-right corner
                 Card(
                     modifier = Modifier
