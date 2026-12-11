@@ -538,6 +538,43 @@ fun SettingsScreen(
                         
                         AnimatedVisibility(visible = isExpanded) {
                             Column(modifier = Modifier.fillMaxWidth().focusGroup()) {
+                                val playerPrefs = context.getSharedPreferences("playback_settings", android.content.Context.MODE_PRIVATE)
+                                var selectedPlayer by remember { mutableStateOf(playerPrefs.getString("player_app", "internal") ?: "internal") }
+
+                                Text(
+                                    text = "Playback App",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
+                                listOf(
+                                    "internal" to "Built-in CCloud player",
+                                    "vlc" to "VLC",
+                                    "system" to "Sony TV video player"
+                                ).forEach { (value, label) ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedPlayer = value
+                                                playerPrefs.edit().putString("player_app", value).apply()
+                                            }
+                                            .focusable()
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        RadioButton(
+                                            selected = selectedPlayer == value,
+                                            onClick = {
+                                                selectedPlayer = value
+                                                playerPrefs.edit().putString("player_app", value).apply()
+                                            }
+                                        )
+                                        Text(label, modifier = Modifier.padding(start = 8.dp))
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
                                 Text(
                                     text = "Seek Time: ${videoPlayerSettings.seekTimeSeconds} seconds",
                                     style = MaterialTheme.typography.bodyLarge,
