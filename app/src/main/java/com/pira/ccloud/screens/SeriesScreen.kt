@@ -83,6 +83,7 @@ fun SeriesScreen(
     val genres = viewModel.genres
     val selectedGenreId = viewModel.selectedGenreId
     val selectedFilterType = viewModel.selectedFilterType
+    val dubbedOnly = viewModel.dubbedOnly
     
     LaunchedEffect(Unit) {
         if (series.isEmpty()) {
@@ -97,7 +98,9 @@ fun SeriesScreen(
             selectedGenreId = selectedGenreId,
             selectedFilterType = selectedFilterType,
             onGenreSelected = { genreId -> viewModel.selectGenre(genreId) },
-            onFilterTypeSelected = { filterType -> viewModel.selectFilterType(filterType) }
+            onFilterTypeSelected = { filterType -> viewModel.selectFilterType(filterType) },
+            dubbedOnly = dubbedOnly,
+            onDubbedOnlyChanged = { enabled -> viewModel.setDubbedOnly(enabled) }
         )
         
         // Remove Column wrapper to use full screen space
