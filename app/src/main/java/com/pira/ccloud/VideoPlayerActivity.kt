@@ -152,25 +152,55 @@ class VideoPlayerActivity : ComponentActivity() {
                 .getString("player_app", "internal") ?: "internal"
             if (selected == "internal") return false
 
-            val intent = Intent(Intent.ACTION_VIEW).apply {
+            val baseIntent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(Uri.parse(videoUrl), "video/*")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (selected == "vlc") setPackage("org.videolan.vlc")
             }
+
             return try {
-                if (intent.resolveActivity(context.packageManager) == null) {
-                    Toast.makeText(
-                        context,
-                        if (selected == "vlc") "VLC is not installed" else "No compatible Sony/system video player found",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    false
-                } else {
-                    context.startActivity(intent)
+                if (selected == "vlc") {
+                    // Target VLC directly so Android does not show the Just once / Always resolver.
+                    context.startActivity(Intent(baseIntent).setPackage("org.videolan.vlc"))
                     true
+                } else {
+                    // Sony BRAVIA's preinstalled media player packages. Target them explicitly
+                    // to bypass Android's app chooser, which is awkward to operate with a TV remote.
+                    val sonyPackages = listOf(
+                        "com.sony.dtv.smartmediaapp",
+                        "com.sony.dtv.osat.video"
+                    )
+                    var launched = false
+                    for (packageName in sonyPackages) {
+                        try {
+                            context.startActivity(Intent(baseIntent).setPackage(packageName))
+                            launched = true
+                            break
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            // Try the alternate Sony player package used on some BRAVIA models.
+                        } catch (_: SecurityException) {
+                            // Continue to the alternate Sony player package.
+                        }
+                    }
+                    if (launched) {
+                        true
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Sony video player was not found or does not accept external video links. Using CCloud player.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        false
+                    }
                 }
+            } catch (e: android.content.ActivityNotFoundException) {
+                Toast.makeText(
+                    context,
+                    if (selected == "vlc") "VLC is not installed" else "Sony video player was not found. Using CCloud player.",
+                    Toast.LENGTH_LONG
+                ).show()
+                false
             } catch (e: Exception) {
-                Toast.makeText(context, "Unable to open external video player", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Unable to open external video player. Using CCloud player.", Toast.LENGTH_LONG).show()
                 false
             }
         }
