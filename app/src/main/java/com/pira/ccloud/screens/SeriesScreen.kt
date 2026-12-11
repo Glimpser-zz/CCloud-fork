@@ -100,7 +100,7 @@ fun SeriesScreen(
             onGenreSelected = { genreId -> viewModel.selectGenre(genreId) },
             onFilterTypeSelected = { filterType -> viewModel.selectFilterType(filterType) },
             dubbedOnly = dubbedOnly,
-            onDubbedOnlyChanged = { enabled -> viewModel.setDubbedOnly(enabled) }
+            onDubbedOnlyChanged = { enabled -> viewModel.updateDubbedOnlyFilter(enabled) }
         )
         
         // Remove Column wrapper to use full screen space
