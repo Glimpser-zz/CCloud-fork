@@ -84,6 +84,7 @@ fun MoviesScreen(
     val genres = viewModel.genres
     val selectedGenreId = viewModel.selectedGenreId
     val selectedFilterType = viewModel.selectedFilterType
+    val dubbedOnly = viewModel.dubbedOnly
     
     LaunchedEffect(Unit) {
         if (movies.isEmpty()) {
@@ -98,7 +99,9 @@ fun MoviesScreen(
             selectedGenreId = selectedGenreId,
             selectedFilterType = selectedFilterType,
             onGenreSelected = { genreId -> viewModel.selectGenre(genreId) },
-            onFilterTypeSelected = { filterType -> viewModel.selectFilterType(filterType) }
+            onFilterTypeSelected = { filterType -> viewModel.selectFilterType(filterType) },
+            dubbedOnly = dubbedOnly,
+            onDubbedOnlyChanged = { enabled -> viewModel.setDubbedOnly(enabled) }
         )
         
         when {
