@@ -101,7 +101,7 @@ fun MoviesScreen(
             onGenreSelected = { genreId -> viewModel.selectGenre(genreId) },
             onFilterTypeSelected = { filterType -> viewModel.selectFilterType(filterType) },
             dubbedOnly = dubbedOnly,
-            onDubbedOnlyChanged = { enabled -> viewModel.setDubbedOnly(enabled) }
+            onDubbedOnlyChanged = { enabled -> viewModel.updateDubbedOnlyFilter(enabled) }
         )
         
         when {
